@@ -2,7 +2,7 @@
 """Publica en Instagram y Facebook de Viaxi las piezas aprobadas que ya tocan (hora de CDMX).
 
 redes/piezas/AAAA-MM-DD_<ID>/  pieza.json, copy.txt y 01.jpg, 02.jpg... (varias = carrusel) o reel.mp4 (+ portada.jpg)
-Solo sale lo que tiene "aprobado": true. redes/publicado.json evita repetir.
+Lo que está en main está aprobado (el merge es la aprobación). "pausa": true detiene una pieza. redes/publicado.json evita repetir.
 Entorno: META_PAGE_TOKEN, FB_PAGE_ID, IMAGE_BASE_URL, VIDEO_BASE_URL (opcional), IG_USER_ID (opcional)
 """
 import argparse, json, os, sys, time, urllib.error, urllib.parse, urllib.request
@@ -98,7 +98,7 @@ def cargar():
         if not imgs and not video:
             raise SystemExit(f"{n}: no tiene imagen ni video")
         out.append({"n": n, "cuando": datetime.strptime(f"{n[:10]} {m['hora']}", "%Y-%m-%d %H:%M").replace(tzinfo=CDMX),
-                    "aprobado": m.get("aprobado") is True, "redes": m.get("redes", ["ig"]),
+                    "aprobado": not m.get("pausa"), "redes": m.get("redes", ["ig"]),
                     "colaboradores": m.get("colaboradores", []), "alt": m.get("alt", ""), "imgs": imgs, "video": video,
                     "portada": f"{base}/{rel}/portada.jpg" if "portada.jpg" in fs else None,
                     "copy": open(os.path.join(d, "copy.txt"), encoding="utf-8").read().strip()})
@@ -114,7 +114,7 @@ def main():
     if a.prueba:
         for p in piezas:
             hecho = all(f"{p['n']}/{r}" in state for r in p["redes"])
-            print(f"{p['cuando']:%Y-%m-%d %H:%M}  {'publicada' if hecho else 'aprobada' if p['aprobado'] else 'POR APROBAR'}  {p['n']}")
+            print(f"{p['cuando']:%Y-%m-%d %H:%M}  {'publicada' if hecho else 'aprobada' if p['aprobado'] else 'EN PAUSA'}  {p['n']}")
         if not TOKEN:
             print("Falta el secret META_PAGE_TOKEN")
             return 0
