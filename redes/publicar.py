@@ -34,6 +34,14 @@ def api(method, path, **p):
     return call(urllib.request.Request(f"{GRAPH}/{path}", data=data, method="POST"))
 
 
+def vencimiento():
+    d = api("GET", "debug_token", input_token=TOKEN).get("data", {})
+    e = d.get("expires_at")
+    if e is None:
+        return "no se pudo leer"
+    return "nunca" if e == 0 else datetime.fromtimestamp(e, CDMX).strftime("%Y-%m-%d")
+
+
 def token_de_pagina(page):
     """El secret es el token del usuario del sistema; para publicar se cambia por el de la página."""
     global TOKEN
@@ -129,6 +137,10 @@ def main():
         if not TOKEN:
             print("Falta el secret META_PAGE_TOKEN")
             return 0
+        try:
+            print("El token vence:", vencimiento())
+        except Exception as e:
+            print("No se pudo leer el vencimiento del token:", str(e).replace(TOKEN, "***"))
         token_de_pagina(page)
         pg = api("GET", page, fields="name,instagram_business_account{username}")
         print(f"Token OK: {pg.get('name')}, IG @{pg.get('instagram_business_account', {}).get('username', 'SIN VINCULAR')}")
