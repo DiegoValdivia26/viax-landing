@@ -1,0 +1,60 @@
+name: Publicar en redes
+
+on:
+  schedule:
+    # Cada media hora de 8:07 am a 10:37 pm CDMX. Lo publicado no se repite.
+    - cron: "7,37 14-23 * * *"
+    - cron: "7,37 0-4 * * *"
+  workflow_dispatch:
+    inputs:
+      prueba:
+        description: "Solo mostrar el calendario y revisar el token, sin publicar"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: publicar-redes
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Publicar
+        env:
+          META_PAGE_TOKEN: ${{ secrets.META_PAGE_TOKEN }}
+          FB_PAGE_ID: "1141591852366593"
+          PRUEBA: ${{ inputs.prueba }}
+        run: |
+          export IMAGE_BASE_URL="https://raw.githubusercontent.com/${{ github.repository }}/$(git rev-parse HEAD)"
+          if [ "$PRUEBA" = "true" ]; then python redes/publicar.py --prueba; else python redes/publicar.py; fi
+      - name: Guardar registro
+        if: always()
+        run: |
+          git config user.name "viaxi-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add redes/publicado.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Registro de publicaciones $(TZ=America/Mexico_City date +%F)"
+          for i in 1 2 3; do git pull --rebase -q && git push && exit 0; sleep 5; done
+          exit 1
+      - name: Avisar si algo falló
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          T="Falló la publicación en redes del $(TZ=America/Mexico_City date +%F)"
+          gh issue list --repo "${{ github.repository }}" --state open --json title -q '.[].title' | grep -qxF "$T" && exit 0
+          gh issue create --repo "${{ github.repository }}" --title "$T" \
+            --body "Revisa la corrida: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
