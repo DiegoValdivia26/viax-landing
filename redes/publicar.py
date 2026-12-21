@@ -34,6 +34,17 @@ def api(method, path, **p):
     return call(urllib.request.Request(f"{GRAPH}/{path}", data=data, method="POST"))
 
 
+def token_de_pagina(page):
+    """El secret es el token del usuario del sistema; para publicar se cambia por el de la página."""
+    global TOKEN
+    t = api("GET", page, fields="access_token").get("access_token")
+    if not t:
+        raise RuntimeError("el token no tiene acceso de contenido a la página")
+    if os.environ.get("GITHUB_ACTIONS"):
+        print(f"::add-mask::{t}")
+    TOKEN = t
+
+
 def wait_ready(cid, tries=120):
     for _ in range(tries):
         st = api("GET", cid, fields="status_code").get("status_code")
@@ -118,6 +129,7 @@ def main():
         if not TOKEN:
             print("Falta el secret META_PAGE_TOKEN")
             return 0
+        token_de_pagina(page)
         pg = api("GET", page, fields="name,instagram_business_account{username}")
         print(f"Token OK: {pg.get('name')}, IG @{pg.get('instagram_business_account', {}).get('username', 'SIN VINCULAR')}")
         return 0
@@ -129,6 +141,7 @@ def main():
     if not TOKEN:
         print("ERROR: hay piezas aprobadas y falta el secret META_PAGE_TOKEN")
         return 1
+    token_de_pagina(page)
     errores, ig_id = [], os.environ.get("IG_USER_ID", "")
     for p in tocan:
         for r in p["redes"]:
